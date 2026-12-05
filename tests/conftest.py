@@ -8,8 +8,14 @@ def isolated_env(tmp_path, monkeypatch):
     monkeypatch.setenv("RA_KB_PATH", str(tmp_path / "kb.sqlite"))
     monkeypatch.setenv("RA_CACHE_DIR", str(tmp_path / "cache"))
     monkeypatch.setenv("RA_TRACES_DIR", str(tmp_path / "traces"))
+    monkeypatch.setenv("RA_LIT_DIR", str(tmp_path / "literature"))
+    monkeypatch.setenv("RA_LIT_CONFIG", str(tmp_path / "lit.json"))
+    monkeypatch.setenv("RA_OBSIDIAN_DIR", str(tmp_path / "obsidian"))
+    monkeypatch.setenv("RA_LIT_EXPLAIN_DIR", str(tmp_path / "lit_explain"))
     monkeypatch.delenv("RA_HARNESS_DIR", raising=False)
     monkeypatch.delenv("RA_EXECUTOR", raising=False)
+    for v in ("RA_LIT_EASYSCHOLAR_KEY", "RA_LIT_OPENALEX_KEY", "RA_LIT_MAILTO"):
+        monkeypatch.delenv(v, raising=False)
     yield
     runtime.set_backend(None)
 

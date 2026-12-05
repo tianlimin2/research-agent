@@ -1,6 +1,9 @@
 # research-agent
 
-领域研究副驾驶的文献线：检索 → 全文解析 → 翻译 → 结构化总结 → 入库，外加评测器和 RSI 回路。设计见 [docs/design.md](docs/design.md)。
+两条线共用一个本地知识库：
+
+- **研究线**：检索 → 全文解析 → 翻译 → 结构化总结 → 入库，外加评测器和 RSI 回路。设计见 [docs/design.md](docs/design.md)。
+- **文献管理线**：以 Obsidian Markdown 为真相源的本地文献库，替代日常 Zotero 条目管理——分类归档、期刊指标、中英文全文检索、已读未读。见 [docs/文献管理指南.md](docs/文献管理指南.md)。
 
 由 Claude Code（或 Codex 等其他 agent）驱动，不需要模型 API key。
 
@@ -34,7 +37,17 @@ export GROBID_URL=http://localhost:8070   # 可选；没有时 PDF 走 PyMuPDF �
 
 在仓库目录打开 Claude Code，直接说研究问题，或输入 `/research <问题>`。agent 会按 `skills/research/SKILL.md` 的流程检索、挑论文、入库、逐个完成卡片任务、出报告。其他 agent 读 `AGENTS.md`，流程相同。
 
-skill 的正文在根目录 `skills/` 下；`.claude/skills/research` 是指向它的符号链接，Claude Code 通过它发现这个 skill。新增 skill 时也放在 `skills/<名字>/SKILL.md`，再在 `.claude/skills/` 下建同名链接。
+skill 的正文都在根目录 `skills/` 下；`.claude/skills/<名字>` 是指向它的符号链接，Claude Code 通过它发现 skill。新增 skill 时也放在 `skills/<名字>/SKILL.md`，再在 `.claude/skills/` 下建同名链接。
+
+现有 5 个 skill：
+
+| skill | 干什么 |
+| --- | --- |
+| `research` | 研究问题 → 检索 → 入库 → 带句级引用的卡片 → 报告 |
+| `lit-manage` | 文献入库归档、查 IF 与分区、库内检索、改已读未读、Zotero 迁移 |
+| `article-translate-analyze` | 某篇论文的逐段全文翻译 + 六节技术细节总结 |
+| `lit-explain` | 某条论断的页码、图号与原文逐字引文核验 |
+| `research-assistant` | 检索库外新文献，带指标列表让人挑，挑完再入库 |
 
 ### agent 会用到的命令
 
@@ -54,6 +67,35 @@ uv run ra translate <doi> --section abstract            # 排翻译任务；完�
 ```bash
 uv run ra --executor claude-code run "<问题>" --process 10   # 检索、入库、卡片全部自动完成
 uv run ra --executor claude-code task run                    # 把队列里积压的任务跑完
+```
+
+### 文献管理（`ra lit`，输出单个 JSON 对象）
+
+```bash
+uv run ra lit status                                       # 库内统计、分类计数、密钥状态
+uv run ra lit add --doi <doi> --pdf ~/Downloads/x.pdf --category "淀粉样结构与多态性" --title-zh "<中文标题>"
+uv run ra lit add --doi <doi> --fetch-pdf --category "..."  # 没有本地 PDF 时自动下载 OA 全文
+uv run ra lit note <citekey> --file work/note.md           # 写入 docs/literature/notes/<中文标题>.md
+uv run ra lit search "多态性" --jcr-q Q1 --if-min 15 --sort if   # 中文可子串匹配，覆盖英文 PDF 全文
+uv run ra lit update <citekey> --status read --rating 5    # 换分类会自动搬 PDF
+uv run ra lit remove <citekey> --yes                       # 移出；笔记与 PDF 进 papers/.trash/
+uv run ra lit metrics --journal "Nature Biotechnology"     # 不入库直接查刊
+uv run ra lit import-jcr ~/Downloads/JCR_2026.csv --edition 2026   # 官方表，最高优先级
+uv run ra lit import-zotero --bib export.bib               # 或不加 --bib 走桌面端本地 API
+uv run ra lit explain --file work/explain.json             # 带页码的原文引文，写入前强校验
+uv run ra lit check                                        # 重复 DOI / 缺 PDF / 预印本指标合规
+```
+
+在 Obsidian 里把**仓库根目录**作为 vault 打开，打开 `docs/literature/Literature.base`：8 个视图标签页，第 2 列勾选即切换已读。首次使用要在 设置 → 外观 → CSS 代码片段 里启用 `literature-status`。
+
+`notes/*.md` 是唯一真相源，数据库只是缓存：在 Obsidian 里改完 frontmatter 不用跑任何命令，下一次 `ra lit` 读命令会按 mtime 增量同步并在 warnings 里报出来。
+
+期刊指标三级优先级：官方 JCR CSV > EasyScholar > OpenAlex 开放指标。`openalex_citedness_2yr` 是两年篇均被引，与官方 IF 分字段存储，不混充。预印本与非期刊文献的 IF 与分区强制留空。
+
+密钥存在仓库外、权限 0600，自己配：
+
+```bash
+uv run ra lit configure --easyscholar-key <KEY>     # 中科院分区与预警状态需要它
 ```
 
 ### 人在环上
@@ -90,6 +132,7 @@ uv run ra rsi merge <id>                                 # 人工确认后合并
 | M3 翻译器 | `modules/translator/`：抽术语 → 查表 → candidate 入队 → 按段翻译 → 锁定术语硬校验 → 回译抽检 |
 | M4 总结器 | `modules/summarizer/`：一句话 / 卡片 / 深度笔记，字段必须带 span |
 | M5 知识库 | `modules/kb/`：SQLite + FTS5，卡片按 harness_version 留历史，入库时找矛盾与重复 |
+| 文献管理 | `modules/lit/`：Obsidian Markdown 为真相源（数据库是可重建的缓存，按 mtime 自愈同步）；元数据解析、ISSN-L 消歧、三级期刊指标、PDF 归档、trigram 中英文全文索引、Bases 视图与 .bib 生成 |
 | M6 评测器（冻结） | `core/runner.py`、`core/judge.py`、`eval/` |
 | 校验器（冻结） | `core/validators/` |
 | RSI 控制器（冻结） | `rsi/controller.py`，提议与 changelog 在 `rsi/` |
@@ -101,6 +144,8 @@ uv run ra rsi merge <id>                                 # 人工确认后合并
 
 ## 还缺什么
 
+- **EasyScholar 字段别名待实测校正。** 接口返回字段名没有公开文档，默认别名表按社区工具的常见键名写的。配好密钥后跑一次 `uv run ra lit metrics --journal "<刊名>" --raw`，照原始返回在 `~/.config/research-agent/lit.json` 里加 `easyscholar_fields` 覆盖。
+- **Zotero 本地 API 未在本机实测**（按 Zotero 7 的 `127.0.0.1:23119` 写的，连不上会提示改用 `--bib`）。
 - **eval 集是空的。** 设计里唯一不能交给 agent 的活：20 个检索问题、50 段双语对照、30 张 gold 卡片。格式见 [eval/README.md](eval/README.md)，示例在 `eval/examples/`。没有它们，`ra eval` 和 `ra rsi` 跑不起来。
 - 无头模式按 Claude Code 的用量计费（每次任务一个新会话）。
 - 领域工具线（形状、仿真）还没做，按设计复用同一套 harness。

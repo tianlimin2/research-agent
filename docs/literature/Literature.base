@@ -1,0 +1,209 @@
+# 由 `ra lit sync-base` 生成，勿手改；分类有增减时视图会自动跟着变。
+filters:
+  and:
+  - file.inFolder("docs/literature/notes")
+  - file.ext == "md"
+formulas:
+  Status: if(read, "🟢 READ", "🔴 UNREAD")
+properties:
+  file.name:
+    displayName: 中文标题
+  note.read:
+    displayName: 切换已读
+  formula.Status:
+    displayName: Status
+  note.title:
+    displayName: 英文原题
+  note.journal:
+    displayName: 期刊
+  note.year:
+    displayName: 年份
+  note.jcr_if:
+    displayName: JCR IF
+  note.jcr_q:
+    displayName: JCR 分区
+  note.cas_tier:
+    displayName: 中科院分区
+  note.cas_top:
+    displayName: Top
+  note.soaring_tier:
+    displayName: 新锐分区
+  note.warning:
+    displayName: 预警
+  note.category:
+    displayName: 分类
+  note.pdf:
+    displayName: PDF
+  note.tags:
+    displayName: 标签
+  note.rating:
+    displayName: 星级
+  note.metrics_source:
+    displayName: 指标来源
+views:
+- type: table
+  name: 全部文献
+  order:
+  - file.name
+  - note.read
+  - formula.Status
+  - note.journal
+  - note.year
+  - note.jcr_if
+  - note.jcr_q
+  - note.cas_tier
+  - note.cas_top
+  - note.soaring_tier
+  - note.warning
+  - note.category
+  - note.pdf
+  - note.tags
+  - note.rating
+- type: table
+  name: 🔴 Unread
+  order:
+  - file.name
+  - note.read
+  - formula.Status
+  - note.journal
+  - note.year
+  - note.jcr_if
+  - note.jcr_q
+  - note.cas_tier
+  - note.cas_top
+  - note.soaring_tier
+  - note.warning
+  - note.category
+  - note.pdf
+  - note.tags
+  - note.rating
+  filters:
+    and:
+    - '!read'
+- type: table
+  name: 🟢 Read
+  order:
+  - file.name
+  - note.read
+  - formula.Status
+  - note.journal
+  - note.year
+  - note.jcr_if
+  - note.jcr_q
+  - note.cas_tier
+  - note.cas_top
+  - note.soaring_tier
+  - note.warning
+  - note.category
+  - note.pdf
+  - note.tags
+  - note.rating
+  filters:
+    and:
+    - read
+- type: table
+  name: 淀粉样结构与多态性
+  order:
+  - file.name
+  - note.read
+  - formula.Status
+  - note.journal
+  - note.year
+  - note.jcr_if
+  - note.jcr_q
+  - note.cas_tier
+  - note.cas_top
+  - note.soaring_tier
+  - note.warning
+  - note.category
+  - note.pdf
+  - note.tags
+  - note.rating
+  filters:
+    and:
+    - category == "淀粉样结构与多态性"
+- type: table
+  name: 功能性与致病性淀粉样
+  order:
+  - file.name
+  - note.read
+  - formula.Status
+  - note.journal
+  - note.year
+  - note.jcr_if
+  - note.jcr_q
+  - note.cas_tier
+  - note.cas_top
+  - note.soaring_tier
+  - note.warning
+  - note.category
+  - note.pdf
+  - note.tags
+  - note.rating
+  filters:
+    and:
+    - category == "功能性与致病性淀粉样"
+- type: table
+  name: 预测方法与机器学习
+  order:
+  - file.name
+  - note.read
+  - formula.Status
+  - note.journal
+  - note.year
+  - note.jcr_if
+  - note.jcr_q
+  - note.cas_tier
+  - note.cas_top
+  - note.soaring_tier
+  - note.warning
+  - note.category
+  - note.pdf
+  - note.tags
+  - note.rating
+  filters:
+    and:
+    - category == "预测方法与机器学习"
+- type: table
+  name: JCR Q1
+  order:
+  - file.name
+  - note.read
+  - formula.Status
+  - note.journal
+  - note.year
+  - note.jcr_if
+  - note.jcr_q
+  - note.cas_tier
+  - note.cas_top
+  - note.soaring_tier
+  - note.warning
+  - note.category
+  - note.pdf
+  - note.tags
+  - note.rating
+  filters:
+    and:
+    - jcr_q == "Q1"
+- type: table
+  name: 中科院1区与Top
+  order:
+  - file.name
+  - note.read
+  - formula.Status
+  - note.journal
+  - note.year
+  - note.jcr_if
+  - note.jcr_q
+  - note.cas_tier
+  - note.cas_top
+  - note.soaring_tier
+  - note.warning
+  - note.category
+  - note.pdf
+  - note.tags
+  - note.rating
+  filters:
+    or:
+    - cas_tier == "1区"
+    - cas_top

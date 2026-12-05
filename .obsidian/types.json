@@ -1,0 +1,32 @@
+{
+  "types": {
+    "read": "checkbox",
+    "cas_top": "checkbox",
+    "year": "number",
+    "rating": "number",
+    "jcr_if": "number",
+    "jcr_if5": "number",
+    "openalex_citedness_2yr": "number",
+    "tags": "tags",
+    "authors": "multitext",
+    "collections": "multitext",
+    "citekey": "text",
+    "title": "text",
+    "title_zh": "text",
+    "journal": "text",
+    "doi": "text",
+    "pmid": "text",
+    "arxiv": "text",
+    "item_type": "text",
+    "category": "text",
+    "jcr_q": "text",
+    "cas_tier": "text",
+    "soaring_tier": "text",
+    "warning": "text",
+    "metrics_source": "text",
+    "volume": "text",
+    "issue": "text",
+    "pages": "text",
+    "publisher": "text"
+  }
+}

@@ -1,0 +1,23 @@
+/* 文献阅读状态徽章 —— 由 ra lit sync-base 生成，勿手改 */
+/* 单篇笔记顶部属性栏：read 复选框旁渲染红底 🔴 UNREAD / 绿底 🟢 READ 胶囊 */
+.metadata-property[data-property-key="read"] .metadata-property-value::after {
+  content: "🔴 UNREAD";
+  margin-inline-start: 0.6em;
+  padding: 0.1em 0.55em;
+  border-radius: 999px;
+  font-size: 0.78em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  background: var(--color-red);
+  color: white;
+}
+.metadata-property[data-property-key="read"]:has(input[type="checkbox"]:checked)
+  .metadata-property-value::after {
+  content: "🟢 READ";
+  background: var(--color-green);
+}
+/* 预警期刊的刊名标红，避免误投 */
+.metadata-property[data-property-key="warning"] .metadata-property-value {
+  color: var(--color-orange);
+  font-weight: 600;
+}

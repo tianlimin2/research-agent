@@ -418,6 +418,10 @@ def build_parser() -> argparse.ArgumentParser:
     ks.add_parser("stats")
     k.set_defaults(fn=cmd_kb)
 
+    lt = sub.add_parser("lit", help="文献管理：入库归档 / 期刊指标 / 全文检索 / 阅读状态 / Obsidian 视图")
+    lt.add_argument("rest", nargs=argparse.REMAINDER)
+    lt.set_defaults(fn=lambda a: sys.exit(__import__("modules.lit.cli", fromlist=["main"]).main(a.rest)))
+
     e = sub.add_parser("eval", help="M6：评测")
     es = e.add_subparsers(dest="eval_cmd", required=True)
     x = es.add_parser("run")

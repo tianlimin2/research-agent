@@ -12,4 +12,25 @@ uv run ra task submit <id> work/tasks/task-<id>.json                  # 提交�
 uv run ra report "<问题>" --out work/report.md
 ```
 
+## 文献管理（替代日常 Zotero 条目管理）
+
+另有一条文献管理线：以 Obsidian Markdown 为真相源，`ra lit` 做确定性的活。完整说明见
+[docs/文献管理指南.md](docs/文献管理指南.md)，四个 skill 在 `skills/literature/` 下。
+
+每个 `ra lit` 子命令只向 stdout 输出一个 JSON 对象（`ok`/`errors`/`warnings`/`findings`/`stats`），
+退出码 0 通过 / 1 业务错误 / 2 输入有误。
+
+```bash
+uv run ra lit status                                      # 先看库里有什么
+uv run ra lit add --doi <doi> --category "<分类>" --title-zh "<中文标题>" [--pdf <文件>]
+uv run ra lit note <citekey> --file <译文与总结.md>        # 写进 notes/<中文标题>.md
+uv run ra lit search "<中文或英文>" --jcr-q Q1 --sort if   # 覆盖译文、总结、笔记与英文 PDF 全文
+uv run ra lit update <citekey> --status read              # 改已读；换分类会自动搬 PDF
+uv run ra lit explain --file <证据笔记.json>              # 带页码的原文引文，写入前强校验
+uv run ra lit check                                       # 全库合规校验
+```
+
+两条硬规则：笔记底部 `## 我的笔记` 受字节级保护，不要用文件工具改写；`Literature.base` 与
+`references.bib` 是生成物，不要手改。
+
 开发约定（改代码时）见 [CLAUDE.md](CLAUDE.md)。

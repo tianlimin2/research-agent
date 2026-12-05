@@ -8,3 +8,8 @@ kb/cache/
 traces/*.jsonl
 rsi/proposals/*/workspace/
 work/
+
+# 版权文件：PDF 全文与补充材料绝不进 Git（多写几条防误放）
+/docs/literature/papers/
+/docs/papers/
+/papers/
