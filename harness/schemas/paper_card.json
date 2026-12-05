@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "paper_card.json",
+  "title": "PaperCard",
+  "description": "结构化论文卡片。每个内容字段要么有 value 且 spans 非空，要么 value 为 null 且给出 open_question。",
+  "type": "object",
+  "required": ["doi", "title", "year", "venue", "source", "fulltext_kind",
+               "question", "method", "key_result", "limitation",
+               "relevance", "confidence", "harness_version"],
+  "additionalProperties": false,
+  "$defs": {
+    "field": {
+      "type": "object",
+      "required": ["value", "spans"],
+      "additionalProperties": false,
+      "properties": {
+        "value": {"type": ["string", "null"]},
+        "spans": {"type": "array", "items": {"type": "string", "pattern": "^[sp][0-9]+$"}},
+        "open_question": {"type": ["string", "null"]}
+      }
+    }
+  },
+  "properties": {
+    "doi": {"type": "string", "minLength": 1},
+    "title": {"type": "string"},
+    "year": {"type": ["integer", "null"]},
+    "venue": {"type": ["string", "null"]},
+    "source": {"type": "string"},
+    "fulltext_kind": {"enum": ["jats", "tei", "pdf-heuristic", "abstract-only"]},
+    "question": {"$ref": "#/$defs/field"},
+    "method": {"$ref": "#/$defs/field"},
+    "key_result": {"$ref": "#/$defs/field"},
+    "limitation": {"$ref": "#/$defs/field"},
+    "relevance": {
+      "type": "object",
+      "required": ["score", "to_query"],
+      "additionalProperties": false,
+      "properties": {
+        "score": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "to_query": {"type": ["string", "null"]}
+      }
+    },
+    "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+    "harness_version": {"type": "string", "minLength": 1}
+  }
+}

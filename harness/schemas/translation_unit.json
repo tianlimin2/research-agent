@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "translation_unit.json",
+  "title": "TranslationUnit",
+  "description": "段级双语对照单元。span_id 指向段级 Span（p 开头）。",
+  "type": "object",
+  "required": ["span_id", "en", "zh", "glossary_hits", "term_consistency", "backtranslation_sim"],
+  "additionalProperties": false,
+  "properties": {
+    "span_id": {"type": "string", "pattern": "^[sp][0-9]+$"},
+    "en": {"type": "string"},
+    "zh": {"type": "string"},
+    "glossary_hits": {"type": "array", "items": {"type": "string"}},
+    "term_consistency": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+    "backtranslation_sim": {"type": ["number", "null"], "minimum": 0, "maximum": 1}
+  }
+}

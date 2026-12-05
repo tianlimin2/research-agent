@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "glossary_entry.json",
+  "title": "GlossaryEntry",
+  "description": "术语表词条。locked 词条 agent 不得修改，只能提 candidate 等人审。",
+  "type": "object",
+  "required": ["en", "zh", "status", "do_not_translate", "version"],
+  "additionalProperties": false,
+  "properties": {
+    "en": {"type": "string", "minLength": 1},
+    "zh": {"type": ["string", "null"]},
+    "status": {"enum": ["locked", "candidate", "rejected"]},
+    "do_not_translate": {"type": "boolean"},
+    "note": {"type": ["string", "null"]},
+    "first_seen": {"type": ["string", "null"]},
+    "version": {"type": "integer", "minimum": 1}
+  }
+}

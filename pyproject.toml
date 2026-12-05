@@ -1,0 +1,30 @@
+[project]
+name = "research-agent"
+version = "0.1.0"
+description = "给 Claude Code 等 agent 用的研究工具集：文献检索 / 解析 / 翻译 / 总结 / 入库，带评测与 RSI 回路"
+requires-python = ">=3.11"
+dependencies = [
+    "httpx>=0.27",
+    "lxml>=5.0",
+    "pymupdf>=1.24",
+    "pyyaml>=6.0",
+    "jsonschema>=4.22",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+ra = "modules.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["core", "modules", "rsi"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

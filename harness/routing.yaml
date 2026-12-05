@@ -1,0 +1,40 @@
+# 执行方式与任务路由（RSI 可改）。预算上限不在这里，在 core/frozen.py。
+
+agent:
+  # agent-loop：智力任务进任务队列，由当前会话里的 agent（Claude Code、Codex 等）完成。默认。
+  # claude-code：交给无头 Claude Code（claude -p），用本机登录，适合批量、评测、RSI。
+  # command：交给任意 agent CLI，提示词走 stdin，从 stdout 取 JSON。
+  executor: agent-loop
+  claude-code:
+    model: null          # null 用 Claude Code 默认模型；也可写 opus / sonnet / haiku
+    timeout: 1800
+  command:
+    cmd: [codex, exec, "-"]
+
+tasks:                   # 每类任务：校验失败后重做几次；claude-code 下可单独指定模型
+  default:       {retries: 2}
+  query_rewrite: {retries: 1}
+  rank_relevance: {retries: 1}
+  card:          {retries: 2}
+  oneline:       {retries: 1}
+  deep:          {retries: 2}
+  terms:         {retries: 1}
+  translate:     {retries: 2}
+  backtranslate: {retries: 1}
+  relate:        {retries: 1}
+  rsi_propose:   {retries: 2}
+
+retrieval:
+  per_source_limit: 25      # 每个源每个 query 取多少条
+  max_queries: 6            # query 改写后最多跑几个
+  snowball_top_k: 5         # 对排名前 k 的核心文献做引文一跳扩展
+  snowball_per_paper: 10
+  snowball_weight: 0.3       # 滚雪球命中相对直接检索命中的 RRF 权重（高被引工具类论文容易被反向扩展带进来）
+  sources: [europepmc, openalex, pubmed, arxiv]
+
+translation:
+  backtranslation_sample_rate: 0.2   # 回译抽检比例（仅无头模式；agent-loop 下回译放到评测里做）
+  batch_chars: 6000                  # 每个翻译任务包含的段落字数上限
+
+summary:
+  min_parse_confidence: 0.5          # 低于此值的解析结果不进自动总结

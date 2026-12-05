@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "span.json",
+  "title": "Span 证据单元",
+  "description": "原文中的一个字符区间。text 必须与原文 [char_start, char_end) 逐字符相等。id 以 s 开头为句级，以 p 开头为段级。",
+  "type": "object",
+  "required": ["id", "doi", "section", "char_start", "char_end", "text"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"type": "string", "pattern": "^[sp][0-9]+$"},
+    "doi": {"type": "string"},
+    "section": {"type": "string"},
+    "char_start": {"type": "integer", "minimum": 0},
+    "char_end": {"type": "integer", "minimum": 0},
+    "text": {"type": "string", "minLength": 1}
+  }
+}

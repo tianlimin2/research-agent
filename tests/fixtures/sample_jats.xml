@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article">
+  <front>
+    <journal-meta><journal-title-group><journal-title>Test Journal of Amyloids</journal-title></journal-title-group></journal-meta>
+    <article-meta>
+      <article-id pub-id-type="doi">10.1234/TEST.2026.001</article-id>
+      <title-group><article-title>Seeded fibrils inherit the polymorph of the seed</article-title></title-group>
+      <pub-date><year>2026</year></pub-date>
+      <abstract><p>Amyloid fibrils adopt distinct polymorphs. We show that seeded fibrils inherit the protofilament fold of the seed (Fig. 1a). This holds in 9 of 10 seeding reactions.</p></abstract>
+    </article-meta>
+  </front>
+  <body>
+    <sec><title>Introduction</title><p>Polymorphism complicates structure-based drug design. Whether seeding propagates the fold is unclear.</p></sec>
+    <sec sec-type="methods"><title>Methods</title>
+      <sec><title>Cryo-EM</title><p>Fibrils were imaged with cryo-EM at 300 kV<xref ref-type="bibr" rid="r1">1</xref>. Helical reconstruction used RELION 4.0.</p></sec>
+    </sec>
+    <sec><title>Results</title><p>Seeded fibrils matched the seed fold at 3.1 Å resolution. One reaction produced a mixed population.</p>
+      <fig id="f1"><label>Fig. 1</label><caption><p>Cryo-EM maps of seed and seeded fibrils.</p></caption></fig>
+    </sec>
+    <sec><title>Discussion</title><p>Template-guided propagation explains fold inheritance. Our sample size is limited to a single protein.</p></sec>
+  </body>
+  <back><ref-list><ref id="r1"><element-citation><article-title>Cryo-EM of fibrils</article-title><pub-id pub-id-type="doi">10.1/ABC</pub-id></element-citation></ref></ref-list></back>
+</article>
