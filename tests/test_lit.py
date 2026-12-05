@@ -1029,3 +1029,41 @@ def test_index_falls_back_to_pdf_when_no_structured_text(store, offline, monkeyp
     monkeypatch.setattr(fulltext, "cached_body", lambda doi: "")
     store.index_item_from_files(r["item"]["citekey"])
     assert library.search(store, "distinctive pdf only phrase")["total"] == 1
+
+
+#: EasyScholar 对 "Nature Biotechnology" 的真实返回（2026-12 实测）。
+#: 关键点：select 只有 16 个字段，all 有 20 个——xr / xrSmall / xrTop / sciUpSmall
+#: 只存在于 all 里。映射必须 select 优先、all 兜底，否则新锐分区会整项丢掉。
+NBT_RAW = {"officialRank": {
+    "select": {"cpu": "一流期刊", "cug": "工程技术T1", "eii": "EI", "esi": "生物与生化",
+               "hhu": "A+类", "jci": "8.43", "nju": "学科群一流期刊", "sci": "Q1",
+               "sciBase": "生物1区", "sciUp": "生物学1区", "sciUpTop": "生物学TOP",
+               "sciif": "44.5", "sciif5": "50.9", "scu": "工程技术A-",
+               "swjtu": "A++", "xju": "一区"},
+    "all": {"cpu": "一流期刊", "cug": "工程技术T1", "eii": "EI", "esi": "生物与生化",
+            "hhu": "A+类", "jci": "8.43", "nju": "学科群一流期刊", "sci": "Q1",
+            "sciBase": "生物1区", "sciUp": "生物学1区",
+            "sciUpSmall": "生物工程与应用微生物1区。", "sciUpTop": "生物学TOP",
+            "sciif": "44.5", "sciif5": "50.9", "scu": "工程技术A-", "swjtu": "A++",
+            "xju": "一区", "xr": "生物学1区", "xrSmall": "生物工程与应用微生物1区",
+            "xrTop": "生物学TOP"}},
+    "customRank": {"rankInfo": [], "rank": []}}
+
+
+def test_easyscholar_all_fills_fields_missing_from_select():
+    """实测：select 是 all 的子集且字段数不同，只读 select 会丢掉新锐分区。"""
+    sel = set(NBT_RAW["officialRank"]["select"])
+    alll = set(NBT_RAW["officialRank"]["all"])
+    assert alll - sel == {"sciUpSmall", "xr", "xrSmall", "xrTop"}, "样本本身要能体现这个差异"
+
+    m = metrics.from_easyscholar(NBT_RAW)
+    assert m["jcr_if"] == 44.5 and m["jcr_if5"] == 50.9 and m["jcr_q"] == "Q1" and m["jci"] == 8.43
+    assert m["cas_tier"] == "生物学1区" and m["cas_rank"] == 1 and m["cas_top"] is True
+    assert m["cas_edition"] == "升级版"
+    # 这四项只在 all 里，必须靠兜底取到
+    assert m["cas_small"] == "生物工程与应用微生物1区"
+    assert m["soaring_tier"] == "生物学1区" and m["soaring_rank"] == 1
+    assert m["soaring_small"] == "生物工程与应用微生物1区" and m["soaring_top"] is True
+    assert m["warning"] is None, "顶刊不在预警名单上，接口不返回该键"
+    assert "xr" not in m["other_ranks"], "已映射的键不该再出现在 other_ranks 里"
+    assert m["other_ranks"]["eii"] == "EI" and m["other_ranks"]["cpu"] == "一流期刊"
