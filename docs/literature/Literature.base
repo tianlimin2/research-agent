@@ -1,8 +1,7 @@
-# 由 `ra lit sync-base` 生成，勿手改；分类有增减时视图会自动跟着变。
 filters:
   and:
-  - file.inFolder("docs/literature/notes")
-  - file.ext == "md"
+    - file.inFolder("docs/literature/notes")
+    - file.ext == "md"
 formulas:
   Status: if(read, "🟢 READ", "🔴 UNREAD")
 properties:
@@ -24,10 +23,18 @@ properties:
     displayName: JCR 分区
   note.cas_tier:
     displayName: 中科院分区
+  note.cas_rank:
+    displayName: 中科院区号
   note.cas_top:
     displayName: Top
+  note.cas_edition:
+    displayName: 中科院版本
   note.soaring_tier:
     displayName: 新锐分区
+  note.soaring_top:
+    displayName: 新锐Top
+  note.jci:
+    displayName: JCI
   note.warning:
     displayName: 预警
   note.category:
@@ -41,169 +48,169 @@ properties:
   note.metrics_source:
     displayName: 指标来源
 views:
-- type: table
-  name: 全部文献
-  order:
-  - file.name
-  - note.read
-  - formula.Status
-  - note.journal
-  - note.year
-  - note.jcr_if
-  - note.jcr_q
-  - note.cas_tier
-  - note.cas_top
-  - note.soaring_tier
-  - note.warning
-  - note.category
-  - note.pdf
-  - note.tags
-  - note.rating
-- type: table
-  name: 🔴 Unread
-  order:
-  - file.name
-  - note.read
-  - formula.Status
-  - note.journal
-  - note.year
-  - note.jcr_if
-  - note.jcr_q
-  - note.cas_tier
-  - note.cas_top
-  - note.soaring_tier
-  - note.warning
-  - note.category
-  - note.pdf
-  - note.tags
-  - note.rating
-  filters:
-    and:
-    - '!read'
-- type: table
-  name: 🟢 Read
-  order:
-  - file.name
-  - note.read
-  - formula.Status
-  - note.journal
-  - note.year
-  - note.jcr_if
-  - note.jcr_q
-  - note.cas_tier
-  - note.cas_top
-  - note.soaring_tier
-  - note.warning
-  - note.category
-  - note.pdf
-  - note.tags
-  - note.rating
-  filters:
-    and:
-    - read
-- type: table
-  name: 淀粉样结构与多态性
-  order:
-  - file.name
-  - note.read
-  - formula.Status
-  - note.journal
-  - note.year
-  - note.jcr_if
-  - note.jcr_q
-  - note.cas_tier
-  - note.cas_top
-  - note.soaring_tier
-  - note.warning
-  - note.category
-  - note.pdf
-  - note.tags
-  - note.rating
-  filters:
-    and:
-    - category == "淀粉样结构与多态性"
-- type: table
-  name: 功能性与致病性淀粉样
-  order:
-  - file.name
-  - note.read
-  - formula.Status
-  - note.journal
-  - note.year
-  - note.jcr_if
-  - note.jcr_q
-  - note.cas_tier
-  - note.cas_top
-  - note.soaring_tier
-  - note.warning
-  - note.category
-  - note.pdf
-  - note.tags
-  - note.rating
-  filters:
-    and:
-    - category == "功能性与致病性淀粉样"
-- type: table
-  name: 预测方法与机器学习
-  order:
-  - file.name
-  - note.read
-  - formula.Status
-  - note.journal
-  - note.year
-  - note.jcr_if
-  - note.jcr_q
-  - note.cas_tier
-  - note.cas_top
-  - note.soaring_tier
-  - note.warning
-  - note.category
-  - note.pdf
-  - note.tags
-  - note.rating
-  filters:
-    and:
-    - category == "预测方法与机器学习"
-- type: table
-  name: JCR Q1
-  order:
-  - file.name
-  - note.read
-  - formula.Status
-  - note.journal
-  - note.year
-  - note.jcr_if
-  - note.jcr_q
-  - note.cas_tier
-  - note.cas_top
-  - note.soaring_tier
-  - note.warning
-  - note.category
-  - note.pdf
-  - note.tags
-  - note.rating
-  filters:
-    and:
-    - jcr_q == "Q1"
-- type: table
-  name: 中科院1区与Top
-  order:
-  - file.name
-  - note.read
-  - formula.Status
-  - note.journal
-  - note.year
-  - note.jcr_if
-  - note.jcr_q
-  - note.cas_tier
-  - note.cas_top
-  - note.soaring_tier
-  - note.warning
-  - note.category
-  - note.pdf
-  - note.tags
-  - note.rating
-  filters:
-    or:
-    - cas_tier == "1区"
-    - cas_top
+  - type: table
+    name: 全部文献
+    order:
+      - file.name
+      - read
+      - formula.Status
+      - journal
+      - year
+      - jcr_if
+      - jcr_q
+      - cas_tier
+      - cas_top
+      - soaring_tier
+      - warning
+      - category
+      - pdf
+      - tags
+      - rating
+  - type: table
+    name: 🔴 Unread
+    filters:
+      and:
+        - "!read"
+    order:
+      - file.name
+      - read
+      - formula.Status
+      - journal
+      - year
+      - jcr_if
+      - jcr_q
+      - cas_tier
+      - cas_top
+      - soaring_tier
+      - warning
+      - category
+      - pdf
+      - tags
+      - rating
+  - type: table
+    name: 🟢 Read
+    filters:
+      and:
+        - read
+    order:
+      - file.name
+      - read
+      - formula.Status
+      - journal
+      - year
+      - jcr_if
+      - jcr_q
+      - cas_tier
+      - cas_top
+      - soaring_tier
+      - warning
+      - category
+      - pdf
+      - tags
+      - rating
+  - type: table
+    name: 淀粉样结构与多态性
+    filters:
+      and:
+        - category == "淀粉样结构与多态性"
+    order:
+      - file.name
+      - read
+      - formula.Status
+      - journal
+      - year
+      - jcr_if
+      - jcr_q
+      - cas_tier
+      - cas_top
+      - soaring_tier
+      - warning
+      - category
+      - pdf
+      - tags
+      - rating
+  - type: table
+    name: 功能性与致病性淀粉样
+    filters:
+      and:
+        - category == "功能性与致病性淀粉样"
+    order:
+      - file.name
+      - read
+      - formula.Status
+      - journal
+      - year
+      - jcr_if
+      - jcr_q
+      - cas_tier
+      - cas_top
+      - soaring_tier
+      - warning
+      - category
+      - pdf
+      - tags
+      - rating
+  - type: table
+    name: 预测方法与机器学习
+    filters:
+      and:
+        - category == "预测方法与机器学习"
+    order:
+      - file.name
+      - read
+      - formula.Status
+      - journal
+      - year
+      - jcr_if
+      - jcr_q
+      - cas_tier
+      - cas_top
+      - soaring_tier
+      - warning
+      - category
+      - pdf
+      - tags
+      - rating
+  - type: table
+    name: JCR Q1
+    filters:
+      and:
+        - jcr_q == "Q1"
+    order:
+      - file.name
+      - read
+      - formula.Status
+      - journal
+      - year
+      - jcr_if
+      - jcr_q
+      - cas_tier
+      - cas_top
+      - soaring_tier
+      - warning
+      - category
+      - pdf
+      - tags
+      - rating
+  - type: table
+    name: 中科院1区与Top
+    filters:
+      or:
+        - cas_rank == 1
+        - cas_top
+    order:
+      - file.name
+      - read
+      - formula.Status
+      - journal
+      - year
+      - jcr_if
+      - jcr_q
+      - cas_tier
+      - cas_top
+      - soaring_tier
+      - warning
+      - category
+      - pdf
+      - tags
+      - rating

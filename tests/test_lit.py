@@ -9,8 +9,8 @@ import json
 import pytest
 import yaml
 
-from modules.lit import (bib, check, config, dedupe, explain, ids, library, meta, metrics,
-                         notes, obsidian, pdfs)
+from modules.lit import (bib, check, config, dedupe, explain, fulltext, ids, library, meta,
+                         metrics, notes, obsidian, pdfs)
 from modules.lit.cli import main as lit_main
 from modules.lit.store import METRIC_FIELDS, DuplicateDOI, LitStore, norm_issn, norm_name
 
@@ -144,17 +144,63 @@ def test_non_journal_detection():
     assert not metrics.is_non_journal(item())
 
 
-def test_easyscholar_mapping_and_select_priority():
-    payload = {"officialRank": {
-        "select": {"sci": "Q1", "sciif": "12.5", "sciUp": "1区", "sciUpTop": "Top"},
-        "all": {"sci": "Q2", "sciif": "9.0", "sciwarn": "否", "sciXinRui": "2区"},
-    }, "customRank": {"rank": ["ignore-me"]}}
-    m = metrics.from_easyscholar(payload)
-    assert m["jcr_q"] == "Q1" and m["jcr_if"] == 12.5          # select 覆盖 all
-    assert m["cas_tier"] == "1区" and m["cas_top"] is True
-    assert m["soaring_tier"] == "2区" and m["warning"] == "否"
+#: EasyScholar 对 "ACS Omega" 的真实返回（2026-12 实测），用作字段名回归基准
+ACS_OMEGA_RAW = {"officialRank": {"all": {
+    "esi": "化学", "hhu": "C类", "jci": "0.68", "sci": "Q2", "sciBase": "化学3区",
+    "sciUp": "化学3区", "sciUpSmall": "化学：综合3区。", "sciif": "5.2", "sciif5": "5.1",
+    "scu": "化学D", "swjtu": "A", "xju": "三区", "xr": "化学2区",
+    "xrSmall": "化学：综合2区", "xrTop": "化学TOP"}},
+    "customRank": {"rankInfo": [], "rank": []}}
+
+
+def test_easyscholar_mapping_against_real_payload():
+    """字段名以实测返回为准：新锐分区的键是 `xr`，不是 sciXinRui 之类。"""
+    m = metrics.from_easyscholar(ACS_OMEGA_RAW)
+    assert m["jcr_if"] == 5.2 and m["jcr_if5"] == 5.1 and m["jcr_q"] == "Q2"
+    assert m["jci"] == 0.68
+    # 分区保留完整串（学科前缀有信息），分区号单独解析
+    assert m["cas_tier"] == "化学3区" and m["cas_rank"] == 3
+    assert m["cas_small"] == "化学：综合3区", "结尾的句号要去掉"
+    assert m["cas_edition"] == "升级版", "sciUp 在就是升级版"
+    assert m["cas_top"] is False, "拿到了中科院分区但没有 sciUpTop，就是确实不是 Top"
+    assert m["soaring_tier"] == "化学2区" and m["soaring_rank"] == 2 and m["soaring_top"] is True
+    assert m["warning"] is None
+    # 高校分级与 ESI 不是分区指标，原样收进 other_ranks，不丢
+    assert m["other_ranks"] == {"esi": "化学", "hhu": "C类", "scu": "化学D",
+                                "swjtu": "A", "xju": "三区"}
     assert m["source"] == "easyscholar"
+
+
+def test_easyscholar_select_overrides_all():
+    m = metrics.from_easyscholar({"officialRank": {
+        "select": {"sci": "Q1", "sciif": "12.5", "sciUp": "综合性期刊1区", "sciUpTop": "综合性期刊TOP"},
+        "all": {"sci": "Q2", "sciif": "9.0", "sciwarn": "否"},
+    }, "customRank": {"rank": ["ignore-me"]}})
+    assert m["jcr_q"] == "Q1" and m["jcr_if"] == 12.5
+    assert m["cas_tier"] == "综合性期刊1区" and m["cas_rank"] == 1 and m["cas_top"] is True
+    assert m["warning"] == "否"
     assert m["detail"]["customRank"], "customRank 要原样留在 detail 里，不当官方等级"
+
+
+def test_rank_parsing_handles_prefixes_and_chinese_numerals():
+    assert metrics.rank_of("综合性期刊1区") == 1
+    assert metrics.rank_of("化学3区") == 3
+    assert metrics.rank_of("一区") == 1
+    assert metrics.rank_of("四区") == 4
+    assert metrics.rank_of("Q1") is None
+    assert metrics.rank_of(None) is None
+
+
+def test_pnas_style_payload_without_jcr_fields():
+    """实测 PNAS 只返回高校分级，没有 sciif/sci：这时不能凭空造出 IF 或分区。"""
+    m = metrics.from_easyscholar({"officialRank": {"all": {
+        "swjtu": "A++", "ruc": "A", "nju": "学科群一流期刊", "xju": "一区",
+        "cug": "综合性期刊T1", "sciBase": "综合性期刊1区", "scu": "综合性期刊A-", "esi": "多学科"}}})
+    assert m["jcr_if"] is None and m["jcr_q"] is None and m["jci"] is None
+    assert m["cas_tier"] == "综合性期刊1区" and m["cas_rank"] == 1
+    assert m["cas_edition"] == "基础版", "只有 sciBase 时要标明是基础版，不能混作升级版"
+    assert m["soaring_tier"] is None and m["soaring_top"] is None
+    assert m["other_ranks"]["nju"] == "学科群一流期刊"
 
 
 def test_easyscholar_field_aliases_overridable(monkeypatch, tmp_path):
@@ -883,3 +929,103 @@ def test_opens_a_db_created_by_the_previous_schema(tmp_path, monkeypatch):
     assert pre["non_journal"] is True and pre["jcr_if"] is None
     # 再开一次必须幂等
     assert LitStore().get_item("old2019x")["jcr_if"] == 7.5
+
+
+# ---------------- 可读全文：出版社 PDF 会把正文渲染成图像 ----------------
+class _FakeDoc:
+    """最小的 ParsedDoc 替身，只需要 sentences()/paragraphs()/text 等几个成员。"""
+
+    def __init__(self, sents, kind="jats", confidence=0.95):
+        self._s = [{"id": f"s{i}", "section": sec, "text": t} for i, (sec, t) in enumerate(sents, 1)]
+        self.fulltext_kind, self.parse_confidence = kind, confidence
+        self.title, self.flags = "A Paper", []
+        self.text = " ".join(t for _, t in sents)
+
+    def sentences(self):
+        return self._s
+
+    def paragraphs(self):
+        return [{"id": "p1", "section": s["section"], "text": s["text"]} for s in self._s]
+
+    def has_body(self):
+        return True
+
+
+def _sent(sec, n, word):
+    return (sec, f"In this {word} section we report that the measured value was {n} "
+                 f"and the control behaved as expected under the stated conditions.")
+
+
+def test_section_recall_catches_image_rendered_body():
+    """字符总数会被参考文献列表补平，所以必须按章节算句子召回率。"""
+    sents = [_sent("abstract", i, "abstract") for i in range(5)]
+    sents += [_sent("results", i, "results") for i in range(10)]
+    doc = _FakeDoc(sents)
+    # PDF 文本层：摘要完好，results 一句都没有，但补了一大段参考文献把字数撑起来
+    pdf = " ".join(t for sec, t in sents if sec == "abstract") + " REFERENCES " + ("Smith J. 2020. " * 400)
+    assert len(pdf) > len(doc.text), "构造的 PDF 字符数要比结构化全文多，才能证伪字数比这个指标"
+    r = fulltext.section_recall(doc, pdf)
+    assert r["abstract"]["recall"] == 1.0
+    assert r["results"]["recall"] == 0.0
+
+
+def test_section_recall_ignores_short_sentences():
+    doc = _FakeDoc([("results", "Too short."), ("results", "x" * 10)])
+    assert fulltext.section_recall(doc, "nothing here") == {}
+
+
+def test_fulltext_prefers_structured_and_warns(store, offline, monkeypatch, tmp_path):
+    sents = [_sent("abstract", i, "abstract") for i in range(3)]
+    sents += [_sent("results", i, "results") for i in range(10)]
+    doc = _FakeDoc(sents)
+    src = _pdf(tmp_path, [" ".join(t for sec, t in sents if sec == "abstract")])
+    r = library.add(store, doi="10.1/ft", category="淀粉样结构与多态性", title_zh="全文测试", pdf=str(src))
+    monkeypatch.setattr(fulltext, "_parsed", lambda *a, **k: doc)
+
+    out = fulltext.get(store, r["item"]["citekey"])
+    assert out["source"] == "jats"
+    assert out["pdf_section_recall"]["results"]["recall"] == 0.0
+    assert any("results 只有 0/10 句" in w for w in out["warnings"])
+    body = pdfs.abs_(out["path"]).read_text(encoding="utf-8")
+    assert "## results" in body and "解析方式: jats" in body
+
+
+def test_fulltext_falls_back_to_pdf_with_warning(store, offline, monkeypatch, tmp_path):
+    src = _pdf(tmp_path, ["only the pdf has this body text"])
+    r = library.add(store, doi="10.1/ftpdf", category="淀粉样结构与多态性", title_zh="退回 PDF",
+                    pdf=str(src))
+    monkeypatch.setattr(fulltext, "_parsed", lambda *a, **k: None)
+    out = fulltext.get(store, r["item"]["citekey"])
+    assert out["source"] == "pdf"
+    assert any("没有结构化全文" in w for w in out["warnings"])
+    assert "only the pdf has this body text" in pdfs.abs_(out["path"]).read_text(encoding="utf-8")
+
+
+def test_fulltext_errors_when_nothing_readable(store, offline, monkeypatch):
+    r = library.add(store, doi="10.1/ftnone", category="淀粉样结构与多态性", title_zh="什么都没有")
+    monkeypatch.setattr(fulltext, "_parsed", lambda *a, **k: None)
+    with pytest.raises(library.LitError, match="既没有结构化全文"):
+        fulltext.get(store, r["item"]["citekey"])
+
+
+def test_index_prefers_structured_fulltext(store, offline, monkeypatch, tmp_path):
+    """英文检索要能命中只存在于结构化全文里的 Results 段落。"""
+    src = _pdf(tmp_path, ["abstract only in the pdf"])
+    r = library.add(store, doi="10.1/idx", category="淀粉样结构与多态性", title_zh="索引来源",
+                    pdf=str(src))
+    key = r["item"]["citekey"]
+    assert library.search(store, "sentence only in jats")["total"] == 0
+
+    monkeypatch.setattr(fulltext, "cached_body",
+                        lambda doi: "a long results sentence only in jats " * 20)
+    store.index_item_from_files(key)
+    assert library.search(store, "sentence only in jats")["total"] == 1
+
+
+def test_index_falls_back_to_pdf_when_no_structured_text(store, offline, monkeypatch, tmp_path):
+    src = _pdf(tmp_path, ["distinctive pdf only phrase here"])
+    r = library.add(store, doi="10.1/idx2", category="淀粉样结构与多态性", title_zh="退回索引",
+                    pdf=str(src))
+    monkeypatch.setattr(fulltext, "cached_body", lambda doi: "")
+    store.index_item_from_files(r["item"]["citekey"])
+    assert library.search(store, "distinctive pdf only phrase")["total"] == 1

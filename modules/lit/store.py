@@ -42,9 +42,10 @@ CREATE TABLE IF NOT EXISTS lit_items (
 CREATE TABLE IF NOT EXISTS lit_journals (
   id TEXT PRIMARY KEY,
   issn_l TEXT, name TEXT, journal_key TEXT, aliases TEXT,
-  jcr_if REAL, jcr_if5 REAL, jcr_q TEXT, jcr_edition TEXT,
-  cas_tier TEXT, cas_top INTEGER, cas_edition TEXT,
-  soaring_tier TEXT, warning TEXT,
+  jcr_if REAL, jcr_if5 REAL, jcr_q TEXT, jcr_edition TEXT, jci REAL,
+  cas_tier TEXT, cas_rank INTEGER, cas_small TEXT, cas_top INTEGER, cas_edition TEXT,
+  soaring_tier TEXT, soaring_rank INTEGER, soaring_small TEXT, soaring_top INTEGER,
+  warning TEXT, other_ranks TEXT,
   openalex_citedness_2yr REAL,
   source TEXT, detail TEXT, fetched_at REAL
 );
@@ -85,8 +86,12 @@ ITEM_FIELDS = ("citekey", "doi", "pmid", "arxiv", "openalex", "title", "title_zh
 DERIVED_FIELDS = ("journal_key", "non_journal", "note_mtime", "note_size")
 _JSON_FIELDS = ("authors", "collections", "tags", "meta")
 #: 期刊指标字段，JOIN 自 lit_journals，不存在 lit_items 里
-METRIC_FIELDS = ("jcr_if", "jcr_if5", "jcr_q", "jcr_edition", "cas_tier", "cas_top", "cas_edition",
-                 "soaring_tier", "warning", "openalex_citedness_2yr", "metrics_source")
+METRIC_FIELDS = ("jcr_if", "jcr_if5", "jcr_q", "jcr_edition", "jci",
+                 "cas_tier", "cas_rank", "cas_small", "cas_top", "cas_edition",
+                 "soaring_tier", "soaring_rank", "soaring_small", "soaring_top",
+                 "warning", "other_ranks", "openalex_citedness_2yr", "metrics_source")
+#: 分区号。接口给的是 '综合性期刊1区' 这种带学科前缀的串，过滤与视图一律用这两个数字列比较
+RANK_FIELDS = ("cas_rank", "soaring_rank")
 
 #: 把指标 JOIN 进来：ISSN-L → 归一化刊名 → 别名，三级都走索引。
 #: 非期刊文献（non_journal=1）直接不参与 JOIN，指标天然为 NULL，防伪规则因此是存储层不变量。
@@ -97,8 +102,10 @@ LEFT JOIN lit_journals j ON i.non_journal = 0 AND j.id = COALESCE(
   (SELECT id FROM lit_journal_alias WHERE i.journal_key <> '' AND journal_key = i.journal_key)
 )
 """
-_METRIC_SELECT = ("j.jcr_if, j.jcr_if5, j.jcr_q, j.jcr_edition, j.cas_tier, j.cas_top, "
-                  "j.cas_edition, j.soaring_tier, j.warning, j.openalex_citedness_2yr, "
+_METRIC_SELECT = ("j.jcr_if, j.jcr_if5, j.jcr_q, j.jcr_edition, j.jci, "
+                  "j.cas_tier, j.cas_rank, j.cas_small, j.cas_top, j.cas_edition, "
+                  "j.soaring_tier, j.soaring_rank, j.soaring_small, j.soaring_top, "
+                  "j.warning, j.other_ranks, j.openalex_citedness_2yr, "
                   "j.source AS metrics_source")
 
 
@@ -139,6 +146,11 @@ class LitStore:
             if col not in have:
                 self.db.execute(f"ALTER TABLE lit_items ADD COLUMN {col} {decl}")
         have = {r["name"] for r in self.db.execute("PRAGMA table_info(lit_journals)")}
+        for col, decl in (("jci", "REAL"), ("cas_rank", "INTEGER"), ("cas_small", "TEXT"),
+                          ("soaring_rank", "INTEGER"), ("soaring_small", "TEXT"),
+                          ("soaring_top", "INTEGER"), ("other_ranks", "TEXT")):
+            if col not in have and "id" in have:
+                self.db.execute(f"ALTER TABLE lit_journals ADD COLUMN {col} {decl}")
         if "id" not in have:          # 旧版以 issn_l 为主键，整表重建
             create = next(st for st in TABLES.split(";")
                           if "CREATE TABLE IF NOT EXISTS lit_journals " in st)
@@ -178,7 +190,9 @@ class LitStore:
         if "metrics_source" in keys:
             for k in METRIC_FIELDS:
                 d[k] = r[k]
-            d["cas_top"] = None if d["cas_top"] is None else bool(d["cas_top"])
+            for b in ("cas_top", "soaring_top"):
+                d[b] = None if d[b] is None else bool(d[b])
+            d["other_ranks"] = json.loads(d["other_ranks"] or "{}")
         if "has_research_card" in keys:
             d["has_research_card"] = bool(r["has_research_card"])
         return d
@@ -251,8 +265,8 @@ class LitStore:
 
     def query(self, *, citekeys: list[str] | None = None, category: str | None = None,
               read: bool | None = None, jcr_q: str | None = None, if_min: float | None = None,
-              cas_tier: str | None = None, cas_top: bool = False, tag: str | None = None,
-              order_by: str = "added_at", desc: bool = True, limit: int | None = None,
+              cas_tier: str | None = None, cas_rank: int | None = None, cas_top: bool = False,
+              tag: str | None = None, order_by: str = "added_at", desc: bool = True, limit: int | None = None,
               with_cards: bool = False) -> list[dict]:
         """一次 SQL 出结果：指标 JOIN、过滤与排序全部下推。"""
         # 只有文献线的库里没有 cards 表（研究线没跑过），这时该列恒为 0，
@@ -281,8 +295,12 @@ class LitStore:
             where.append("j.jcr_if >= ?")
             args.append(if_min)
         if cas_tier:
-            where.append("j.cas_tier = ?")
-            args.append(cas_tier)
+            # 接口返回带学科前缀的完整串，这里用子串匹配；要精确按分区号筛请用 cas_rank
+            where.append("j.cas_tier LIKE ?")
+            args.append(f"%{cas_tier}%")
+        if cas_rank is not None:
+            where.append("j.cas_rank = ?")
+            args.append(cas_rank)
         if cas_top:
             where.append("j.cas_top = 1")
         if tag:
@@ -291,7 +309,7 @@ class LitStore:
         if where:
             sql.append("WHERE " + " AND ".join(where))
         col = {"added_at": "i.added_at", "year": "i.year", "citekey": "i.citekey",
-               "jcr_if": "j.jcr_if", "cas_tier": "j.cas_tier",
+               "jcr_if": "j.jcr_if", "jci": "j.jci", "cas_rank": "j.cas_rank",
                "updated_at": "i.updated_at"}.get(order_by, "i.added_at")
         # 缺值一律排最后，与升降序无关
         sql.append(f"ORDER BY ({col} IS NULL), {col} {'DESC' if desc else 'ASC'}, i.citekey")
@@ -426,10 +444,15 @@ class LitStore:
             "id": jid, "issn_l": issn_l, "name": rec.get("name"),
             "journal_key": norm_name(rec.get("name")), "aliases": _j(aliases),
             "jcr_if": rec.get("jcr_if"), "jcr_if5": rec.get("jcr_if5"), "jcr_q": rec.get("jcr_q"),
-            "jcr_edition": rec.get("jcr_edition"), "cas_tier": rec.get("cas_tier"),
+            "jcr_edition": rec.get("jcr_edition"), "jci": rec.get("jci"),
+            "cas_tier": rec.get("cas_tier"), "cas_rank": rec.get("cas_rank"),
+            "cas_small": rec.get("cas_small"),
             "cas_top": None if rec.get("cas_top") is None else int(bool(rec["cas_top"])),
             "cas_edition": rec.get("cas_edition"), "soaring_tier": rec.get("soaring_tier"),
-            "warning": rec.get("warning"), "openalex_citedness_2yr": rec.get("openalex_citedness_2yr"),
+            "soaring_rank": rec.get("soaring_rank"), "soaring_small": rec.get("soaring_small"),
+            "soaring_top": None if rec.get("soaring_top") is None else int(bool(rec["soaring_top"])),
+            "warning": rec.get("warning"), "other_ranks": _j(rec.get("other_ranks") or {}),
+            "openalex_citedness_2yr": rec.get("openalex_citedness_2yr"),
             "source": rec.get("source"), "detail": _j(rec.get("detail") or {}), "fetched_at": time.time(),
         }
         with self.db:
@@ -471,7 +494,9 @@ class LitStore:
         d = dict(r)
         d["aliases"] = json.loads(d["aliases"] or "[]")
         d["detail"] = json.loads(d["detail"] or "{}")
-        d["cas_top"] = None if d["cas_top"] is None else bool(d["cas_top"])
+        for b in ("cas_top", "soaring_top"):
+            d[b] = None if d.get(b) is None else bool(d[b])
+        d["other_ranks"] = json.loads(d.get("other_ranks") or "{}")
         d["metrics_source"] = d.get("source")
         return d
 
@@ -549,8 +574,13 @@ class LitStore:
         return text
 
     def index_item_from_files(self, citekey: str) -> None:
-        """从笔记与 PDF 重建单条的全文索引。PDF 走缓存。"""
-        from . import notes, pdfs
+        """从笔记与英文全文重建单条的全文索引。
+
+        英文全文优先用研究线缓存的结构化全文（JATS/TEI），它比 PDF 抽取完整——
+        出版社的 PDF 常把部分正文渲染成图像，只索引 PDF 会让英文检索漏掉整段 Results。
+        只读磁盘缓存，不在索引路径里隐式联网。
+        """
+        from . import fulltext, notes, pdfs
 
         it = self.get_item(citekey, with_metrics=False)
         if it is None:
@@ -558,7 +588,9 @@ class LitStore:
         note_p = pdfs.abs_(it.get("note"))
         body_zh = notes.index_text(note_p) if note_p and note_p.exists() else ""
         pdf_p = pdfs.abs_(it.get("pdf"))
-        body_en = self.pdf_text(citekey, pdf_p if pdf_p and pdf_p.suffix.lower() == ".pdf" else None)
+        pdf_txt = self.pdf_text(citekey, pdf_p if pdf_p and pdf_p.suffix.lower() == ".pdf" else None)
+        structured = fulltext.cached_body(it.get("doi"))
+        body_en = structured if len(structured) > len(pdf_txt) else pdf_txt
         self.index_item(citekey, title=it.get("title") or "", title_zh=it.get("title_zh") or "",
                         body_zh=body_zh, body_en=body_en)
 

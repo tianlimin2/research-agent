@@ -35,8 +35,12 @@ DISPLAY_NAMES = {
     "note.jcr_if": "JCR IF",
     "note.jcr_q": "JCR 分区",
     "note.cas_tier": "中科院分区",
+    "note.cas_rank": "中科院区号",
     "note.cas_top": "Top",
+    "note.cas_edition": "中科院版本",
     "note.soaring_tier": "新锐分区",
+    "note.soaring_top": "新锐Top",
+    "note.jci": "JCI",
     "note.warning": "预警",
     "note.category": "分类",
     "note.pdf": "PDF",
@@ -72,7 +76,14 @@ PROPERTY_TYPES = {
     "category": "text",
     "jcr_q": "text",
     "cas_tier": "text",
+    "cas_rank": "number",
+    "cas_small": "text",
+    "cas_edition": "text",
     "soaring_tier": "text",
+    "soaring_rank": "number",
+    "soaring_small": "text",
+    "soaring_top": "checkbox",
+    "jci": "number",
     "warning": "text",
     "metrics_source": "text",
     "volume": "text",
@@ -131,7 +142,9 @@ def build_base(categories: list[str]) -> dict:
     views += [_view(c, {"and": [f'category == "{c}"']}) for c in categories]
     views += [
         _view("JCR Q1", {"and": ['jcr_q == "Q1"']}),
-        _view("中科院1区与Top", {"or": ['cas_tier == "1区"', "cas_top"]}),
+        # 必须用 cas_rank 这个数字列：接口返回的 cas_tier 是 '综合性期刊1区' 这种带学科前缀的串，
+        # 拿 `cas_tier == "1区"` 比永远不中。
+        _view("中科院1区与Top", {"or": ["cas_rank == 1", "cas_top"]}),
     ]
     props = {k: {"displayName": v} for k, v in DISPLAY_NAMES.items()}
     return {

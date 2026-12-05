@@ -18,6 +18,10 @@ import yaml
 from . import config
 from .store import METRIC_FIELDS
 
+#: 这些指标字段不写进 frontmatter：other_ranks 是嵌套 dict，放进 YAML 属性里只会碍眼。
+#: 它存在库里，`ra lit get` / `ra lit metrics` 会返回。
+SKIP_FRONTMATTER = ("other_ranks",)
+
 HUMAN_HEADING = "## 我的笔记"
 #: 骨架正文的标记，check 用它判断「还没译文与总结」
 SKELETON_MARKER = "待 article-translate-analyze 生成"
@@ -28,7 +32,8 @@ FRONTMATTER_ORDER = (
     "citekey", "read", "title", "title_zh", "authors", "year", "journal",
     "volume", "issue", "pages", "publisher",            # 书目字段：references.bib 需要
     "doi", "pmid", "arxiv",
-    "item_type", "category", "collections", "tags", "rating", "pdf", *METRIC_FIELDS,
+    "item_type", "category", "collections", "tags", "rating", "pdf",
+    *(f for f in METRIC_FIELDS if f not in SKIP_FRONTMATTER),
 )
 #: 这几个存在 item["meta"] 里，写 frontmatter 时提到顶层，读回时再放回 meta
 META_FRONTMATTER = ("volume", "issue", "pages", "publisher")

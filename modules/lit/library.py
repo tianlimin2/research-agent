@@ -283,13 +283,14 @@ def remove(store: LitStore, key: str, *, trash: bool = True) -> dict:
 
 # ---------------- 检索 ----------------
 _SORTS = {"score": ("score", True), "if": ("jcr_if", True), "year": ("year", True),
-          "added": ("added_at", True), "citekey": ("citekey", False), "cas": ("cas_tier", False)}
+          "added": ("added_at", True), "citekey": ("citekey", False),
+          "cas": ("cas_rank", False), "jci": ("jci", True)}
 
 
 def search(store: LitStore, query: str | None = None, *, category: str | None = None,
            jcr_q: str | None = None, if_min: float | None = None, cas_tier: str | None = None,
-           cas_top: bool = False, read: bool | None = None, tag: str | None = None,
-           sort: str = "score", limit: int = 20) -> dict:
+           cas_rank: int | None = None, cas_top: bool = False, read: bool | None = None,
+           tag: str | None = None, sort: str = "score", limit: int = 20) -> dict:
     """中英文全文检索 + 分类 / IF / 分区组合过滤。覆盖译文、总结、手写笔记与英文 PDF 全文。
 
     过滤与排序下推到一条 SQL；只有 FTS 相关度排序需要在 Python 里排（分数来自 bm25）。
@@ -304,7 +305,7 @@ def search(store: LitStore, query: str | None = None, *, category: str | None = 
         citekeys = list(scores)
     field, desc = _SORTS.get(sort, _SORTS["score"])
     rows = store.query(citekeys=citekeys, category=category, read=read, jcr_q=jcr_q, if_min=if_min,
-                       cas_tier=cas_tier, cas_top=cas_top, tag=tag,
+                       cas_tier=cas_tier, cas_rank=cas_rank, cas_top=cas_top, tag=tag,
                        order_by="added_at" if field == "score" else field, desc=desc,
                        with_cards=True)
     if field == "score" and query:

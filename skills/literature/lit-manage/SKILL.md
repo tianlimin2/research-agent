@@ -92,6 +92,13 @@ uv run ra lit import-jcr ~/Downloads/JCR_2026.csv --edition 2026   # 官方表�
 
 三级数据源优先级：官方 JCR CSV > EasyScholar > OpenAlex 开放指标。`metrics_source` 字段说明这条指标来自哪一级。
 
+**分区值带学科前缀**（`'化学3区'`、`'综合性期刊1区'`），所以筛分区用数字列：`--cas-rank 1`。
+`--cas-tier` 是子串匹配，适合按学科筛（如 `--cas-tier 化学`）。不要假设 `cas_tier` 等于 `'1区'`。
+
+**不是每本刊都有全套字段。** 实测 PNAS 只有中科院基础版分区，没有 IF 和 JCR 分区。
+这时如实说「EasyScholar 没有这本刊的 IF 与 JCR 分区」，不要去别处找个数字填上。
+`cas_edition` 会标明分区来自「升级版」还是「基础版」，汇报时带上。
+
 **不要把 `openalex_citedness_2yr` 当影响因子说给用户**——它是两年篇均被引，和官方 JCR IF 不是一回事，字段也是分开存的。
 
 预印本、会议论文集、图书章节的 IF 与各分区字段**强制为空**，表格里显示 `—`。用户问「这篇预印本几区」时直接说明它没有分区，不要去找一个数字来填。

@@ -1,0 +1,81 @@
+{
+  "citekey": "lobo2026amyloidpredict",
+  "question": "这篇对「功能性 vs 致病性淀粉样的机器学习预测」这条线到底给了什么？（注：六肽 ROC AUC 0.91 这条论断原文确实写在 Results，但该页正文是图像渲染，PDF 文本层取不到，无法做页码级核验，故未列入；它在笔记的技术细节表里有记录。）",
+  "claims": [
+    {
+      "id": "c1",
+      "claim": "作者把淀粉样形成与 LLPS 同时定位为「既连着正常生理功能、也连着多种病理」的现象，这是本文功能性/致病性这条轴的立论基础。",
+      "evidence": [
+        {
+          "page": 1,
+          "figure": null,
+          "quote": "linked to both normal physiological functions and various pathologies",
+          "quote_zh": "既与正常生理功能相连，也与多种病理相连"
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "claim": "amyloid-predict 在六肽基准上的分类性能超过现有的 AI 与基于物理的工具。",
+      "evidence": [
+        {
+          "page": 1,
+          "figure": null,
+          "quote": "exceeds existing AI and physics-based tools on a hexapeptide benchmark",
+          "quote_zh": "在一个六肽基准上超过现有的 AI 与基于物理的工具"
+        }
+      ]
+    },
+    {
+      "id": "c3",
+      "claim": "功能性淀粉样是明确存在的一类，参与激素储存等生理过程，与病理性聚集相对。",
+      "evidence": [
+        {
+          "page": 1,
+          "figure": null,
+          "quote": "some IDRs form functional amyloids that play essential roles in processes such as hormone storage",
+          "quote_zh": "一些 IDR 形成功能性淀粉样，在激素储存等过程中扮演关键角色"
+        }
+      ]
+    },
+    {
+      "id": "c4",
+      "claim": "LLPS 模型的训练数据是人类蛋白组中 28,058 个内在无序区。",
+      "evidence": [
+        {
+          "page": 10,
+          "figure": null,
+          "quote": "28,058 intrinsically disordered regions",
+          "quote_zh": "28,058 个内在无序区"
+        }
+      ]
+    },
+    {
+      "id": "c5",
+      "claim": "序列表示来自 ESM2-3B 的嵌入。",
+      "evidence": [
+        {
+          "page": 10,
+          "figure": null,
+          "quote": "Sequences were embedded with ESM2-3B",
+          "quote_zh": "序列用 ESM2-3B 做嵌入"
+        }
+      ]
+    },
+    {
+      "id": "c6",
+      "claim": "作者认为 tau 处在一种「受挫」状态：一侧是可能有生理意义的 LLPS 倾向，另一侧是病理性的淀粉样倾向。",
+      "evidence": [
+        {
+          "page": 9,
+          "figure": null,
+          "quote": "a state of “frustration”",
+          "quote_zh": "一种「受挫」的状态"
+        }
+      ]
+    }
+  ],
+  "pdf": "docs/literature/papers/功能性与致病性淀粉样/amyloid-predict and LLPS-predict_ Predicting phase separation propensities in the intrinsically disordered proteome.pdf",
+  "checked_at": "2026-12-05T20:45:49+0100",
+  "verified": true
+}

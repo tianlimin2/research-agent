@@ -92,6 +92,8 @@ uv run ra lit check                                        # 重复 DOI / 缺 PD
 
 期刊指标三级优先级：官方 JCR CSV > EasyScholar > OpenAlex 开放指标。`openalex_citedness_2yr` 是两年篇均被引，与官方 IF 分字段存储，不混充。预印本与非期刊文献的 IF 与分区强制留空。
 
+中科院与新锐分区的值带学科前缀（`'化学3区'`），所以另有数字列 `cas_rank` / `soaring_rank`，筛选用 `--cas-rank 1` 而不是字符串等值比较。
+
 密钥存在仓库外、权限 0600，自己配：
 
 ```bash
@@ -144,7 +146,7 @@ uv run ra rsi merge <id>                                 # 人工确认后合并
 
 ## 还缺什么
 
-- **EasyScholar 字段别名待实测校正。** 接口返回字段名没有公开文档，默认别名表按社区工具的常见键名写的。配好密钥后跑一次 `uv run ra lit metrics --journal "<刊名>" --raw`，照原始返回在 `~/.config/research-agent/lit.json` 里加 `easyscholar_fields` 覆盖。
+- **EasyScholar 的预警（sciwarn）字段未经实证。** 其余字段已用真实密钥核对并由测试固定（见 docs/文献管理指南.md 的实测表），但实测的几种期刊都没返回预警字段。遇到预警名单上的期刊时用 `uv run ra lit metrics --journal "<刊名>" --raw` 核对一次。
 - **Zotero 本地 API 未在本机实测**（按 Zotero 7 的 `127.0.0.1:23119` 写的，连不上会提示改用 `--bib`）。
 - **eval 集是空的。** 设计里唯一不能交给 agent 的活：20 个检索问题、50 段双语对照、30 张 gold 卡片。格式见 [eval/README.md](eval/README.md)，示例在 `eval/examples/`。没有它们，`ra eval` 和 `ra rsi` 跑不起来。
 - 无头模式按 Claude Code 的用量计费（每次任务一个新会话）。

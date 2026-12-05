@@ -28,17 +28,46 @@ from .ids import PREPRINT_DOI, is_non_journal, norm_issn  # noqa: F401  (is_non_
 EASYSCHOLAR = "https://www.easyscholar.cc/open/getPublicationRank"
 OPENALEX_SOURCES = "https://api.openalex.org/sources"
 
-#: 规范字段 → EasyScholar 可能用的键名（按优先顺序试）
+#: 规范字段 → EasyScholar 的键名。**以下键名已用真实接口返回核对过**（2026-12）：
+#: sciif / sciif5 / sci / sciUp / sciUpSmall / sciUpTop / sciBase / xr / xrSmall / xrTop / jci / eii / esi。
+#: 注意「新锐分区」的键是 `xr`（不是 sciXinRui 之类）。预警字段在实测的几种期刊里都没出现，
+#: 可能只在上榜期刊才返回，故 warning 的别名保留但未经核对。
 FIELD_ALIASES: dict[str, tuple[str, ...]] = {
-    "jcr_if": ("sciif", "if", "impactFactor", "jcrIf"),
-    "jcr_if5": ("sciif5", "if5", "impactFactor5"),
-    "jcr_q": ("sci", "jcr", "jcrQuartile", "quartile"),
-    "cas_tier": ("sciUp", "sciBase", "cas", "zky", "zkyUp"),
-    "cas_top": ("sciUpTop", "sciTop", "top", "zkyTop"),
-    "soaring_tier": ("sciXinRui", "xinrui", "xinRui", "sciUpXinRui", "ruiKan"),
-    "warning": ("sciwarn", "sciWarn", "warning", "yujing", "warnLevel"),
+    "jcr_if": ("sciif", "if", "impactFactor"),
+    "jcr_if5": ("sciif5", "if5"),
+    "jcr_q": ("sci", "jcr", "jcrQuartile"),
+    "jci": ("jci",),
+    "cas_tier": ("sciUp", "sciBase"),           # 升级版优先，没有才用基础版
+    "cas_small": ("sciUpSmall",),
+    "cas_top": ("sciUpTop", "sciTop"),
+    "soaring_tier": ("xr",),
+    "soaring_small": ("xrSmall",),
+    "soaring_top": ("xrTop",),
+    "warning": ("sciwarn", "sciWarn", "warning", "yujing"),   # 未经实测核对
 }
-_TIER_RE = re.compile(r"^(\d\s*区|Q[1-4])", re.I)
+#: 这些键不是分区指标，原样收进 other_ranks（各高校自建的期刊分级目录、ESI 学科、EI 收录等）
+_PASSTHROUGH = ("esi", "esci", "eii")
+#: 升级版分区的来源键，用来判定 cas_edition 是升级版还是基础版
+_CAS_UPGRADED, _CAS_BASIC = "sciUp", "sciBase"
+#: 从 '综合性期刊1区' / '化学3区' / '一区' 里取出分区号
+_RANK_CN = {"一": 1, "二": 2, "三": 3, "四": 4}
+_RANK_RE = re.compile(r"([1-4一二三四])\s*区")
+
+
+def rank_of(tier: str | None) -> int | None:
+    """'综合性期刊1区' → 1。取不出来就返回 None。
+
+    必须单独存一个数字：接口返回的是带学科前缀的完整字符串，拿 `== "1区"` 去比永远不中。
+    """
+    if not tier:
+        return None
+    m = _RANK_RE.search(str(tier))
+    if not m:
+        return None
+    g = m.group(1)
+    return _RANK_CN.get(g) or int(g)
+
+
 
 
 class MetricsUnavailable(RuntimeError):
@@ -89,31 +118,56 @@ def easyscholar_raw(name: str, key: str) -> dict:
 
 
 def from_easyscholar(payload: dict) -> dict:
-    """把 officialRank 映射成规范字段。customRank 一律不当官方等级，只存进 detail。"""
-    official = (payload.get("officialRank") or {})
+    """把 officialRank 映射成规范字段。customRank 一律不当官方等级，只存进 detail。
+
+    分区字段保留接口给的完整字符串（如 '综合性期刊1区'、'化学3区'），因为学科前缀是有信息的；
+    同时把分区号单独解析成 cas_rank / soaring_rank，过滤和视图用数字比，不要拿字符串做等值比较。
+    """
+    official = payload.get("officialRank") or {}
     flat: dict = {}
     for scope in ("select", "all"):          # select 是接口挑好的主学科，优先
         for k, v in (official.get(scope) or {}).items():
             flat.setdefault(k, v)
     al = _aliases()
-    cas = _pick(flat, al["cas_tier"])
+
+    def clean(v: str | None) -> str | None:
+        return v.rstrip("。 ").strip() if v else None
+
+    cas = clean(_pick(flat, al["cas_tier"]))
+    soaring = clean(_pick(flat, al["soaring_tier"]))
+    jcr_q = _pick(flat, al["jcr_q"])
+    top_raw = _pick(flat, al["cas_top"])
     out = {
         "jcr_if": _num(_pick(flat, al["jcr_if"])),
         "jcr_if5": _num(_pick(flat, al["jcr_if5"])),
-        "jcr_q": (_pick(flat, al["jcr_q"]) or None),
+        "jcr_q": jcr_q.strip().upper() if jcr_q else None,
+        "jci": _num(_pick(flat, al["jci"])),
         "cas_tier": cas,
-        "cas_top": _top_flag(_pick(flat, al["cas_top"])),
-        "soaring_tier": _pick(flat, al["soaring_tier"]),
-        "warning": _pick(flat, al["warning"]),
+        "cas_rank": rank_of(cas),
+        "cas_small": clean(_pick(flat, al["cas_small"])),
+        # 实测：非 Top 期刊根本不返回 sciUpTop 这个键。所以只要拿到了中科院分区而没有这个键，
+        # 就是「确实不是 Top」而非「未知」；完全没有中科院数据时才是 None。
+        "cas_top": _top_flag(top_raw) if top_raw else (False if cas else None),
+        "cas_edition": ("升级版" if _CAS_UPGRADED in flat else "基础版" if _CAS_BASIC in flat else None),
+        "soaring_tier": soaring,
+        "soaring_rank": rank_of(soaring),
+        "soaring_small": clean(_pick(flat, al["soaring_small"])),
+        "soaring_top": (True if _pick(flat, al["soaring_top"]) else (False if soaring else None)),
+        "warning": clean(_pick(flat, al["warning"])),
+        "other_ranks": {k: v for k, v in flat.items()
+                        if k not in _mapped_keys(al) and v not in (None, "")},
         "source": "easyscholar",
         "detail": {"officialRank": official, "customRank": payload.get("customRank") or {}},
     }
-    # 分区字段偶尔返回整串说明，只保留开头的「N区」或「QN」
-    for f in ("jcr_q", "cas_tier", "soaring_tier"):
-        if out[f] and (m := _TIER_RE.match(out[f])):
-            out[f] = m.group(1).replace(" ", "").upper() if m.group(1)[0] in "Qq" else m.group(1).replace(" ", "")
     if out["cas_top"] is None and cas and "top" in cas.lower():
         out["cas_top"] = True
+    return out
+
+
+def _mapped_keys(al: dict) -> set[str]:
+    out: set[str] = set()
+    for names in al.values():
+        out |= set(names)
     return out
 
 
@@ -234,8 +288,9 @@ def fetch(item: dict, store, *, force: bool = False) -> dict:
     if key and rec["name"]:
         try:
             es = from_easyscholar(easyscholar_raw(rec["name"], key))
+            # 空容器不算「取到了数据」：other_ranks={} 曾让这里误判，进而谎称指标来自 EasyScholar
             filled = {k: v for k, v in es.items()
-                      if k not in ("detail", "source") and v is not None}
+                      if k not in ("detail", "source") and v not in (None, "", {}, [])}
             rec |= filled
             rec["detail"] |= es["detail"]
             # 刊名查不到时接口会返回空的 officialRank；那时不能声称指标来自 EasyScholar
@@ -261,7 +316,7 @@ def fetch(item: dict, store, *, force: bool = False) -> dict:
     out = {k: saved.get(k) for k in METRIC_FIELDS}
     if not rec.get("issn_l"):
         out["metrics_source"] = saved.get("metrics_source")
-    if all(v is None for v in out.values()):
+    if all(v in (None, "", {}, []) for v in out.values()):
         raise MetricsUnavailable(
             f"{name or '(无刊名)'}: 三级数据源都没给出指标"
             + ("（没配 EasyScholar 密钥，拿不到 JCR 分区与中科院分区）" if not key else ""))

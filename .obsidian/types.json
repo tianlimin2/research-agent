@@ -27,6 +27,13 @@
     "volume": "text",
     "issue": "text",
     "pages": "text",
-    "publisher": "text"
+    "publisher": "text",
+    "cas_rank": "number",
+    "cas_small": "text",
+    "cas_edition": "text",
+    "soaring_rank": "number",
+    "soaring_small": "text",
+    "soaring_top": "checkbox",
+    "jci": "number"
   }
 }

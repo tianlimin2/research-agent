@@ -135,12 +135,14 @@ def c_search(a) -> int:
     from . import library
 
     r = library.search(_store(), a.query, category=a.category, jcr_q=a.jcr_q, if_min=a.if_min,
-                       cas_tier=a.cas_tier, cas_top=a.cas_top,
+                       cas_tier=a.cas_tier, cas_rank=a.cas_rank, cas_top=a.cas_top,
                        read={"read": True, "unread": False}.get(a.status), tag=a.tag,
                        sort=a.sort, limit=a.limit)
     brief = [{"citekey": h["citekey"], "title_zh": h.get("title_zh"), "title": h.get("title"),
               "year": h.get("year"), "journal": h.get("journal"), "jcr_if": h.get("jcr_if"),
-              "jcr_q": h.get("jcr_q"), "cas_tier": h.get("cas_tier"), "cas_top": h.get("cas_top"),
+              "jcr_q": h.get("jcr_q"), "jci": h.get("jci"), "cas_tier": h.get("cas_tier"),
+              "cas_rank": h.get("cas_rank"), "cas_top": h.get("cas_top"),
+              "soaring_tier": h.get("soaring_tier"), "soaring_top": h.get("soaring_top"),
               "warning": h.get("warning"), "category": h.get("category"), "read": h["read"],
               "pdf": h.get("pdf"), "note": h.get("note"), "score": h["_score"],
               "has_research_card": h["has_research_card"]} for h in r["hits"]]
@@ -156,6 +158,17 @@ def c_get(a) -> int:
     return _out(_env(**r, stats={"citekey": r["item"]["citekey"], "read": r["item"]["read"],
                                  "pdf_exists": r.get("pdf_exists"), "pdf_pages": r.get("pdf_pages"),
                                  "my_notes_bytes": len((r.get("my_notes") or "").encode())}))
+
+
+def c_fulltext(a) -> int:
+    from . import fulltext
+
+    st = _store()
+    r = fulltext.get(st, a.citekey, refresh=a.refresh, out=a.out)
+    st.index_item_from_files(r["citekey"])          # 顺手把英文索引换成完整全文
+    return _out(_env(warnings=r.pop("warnings"), **r,
+                     stats={"source": r["source"], "chars": r["chars"],
+                            "pdf_section_recall": r["pdf_section_recall"], "path": r["path"]}))
 
 
 def c_metrics(a) -> int:
@@ -381,11 +394,14 @@ def build_parser() -> argparse.ArgumentParser:
     x.add_argument("--category")
     x.add_argument("--jcr-q", dest="jcr_q", help="Q1/Q2/Q3/Q4")
     x.add_argument("--if-min", dest="if_min", type=float)
-    x.add_argument("--cas-tier", dest="cas_tier", help="如 1区")
+    x.add_argument("--cas-tier", dest="cas_tier", help="中科院分区的子串匹配，如「化学」或「1区」")
+    x.add_argument("--cas-rank", dest="cas_rank", type=int, choices=[1, 2, 3, 4],
+                   help="按中科院分区号精确筛（接口返回的是『综合性期刊1区』这种串，用这个更可靠）")
     x.add_argument("--cas-top", dest="cas_top", action="store_true")
     x.add_argument("--status", choices=["read", "unread"])
     x.add_argument("--tag")
-    x.add_argument("--sort", default="score", choices=["score", "if", "year", "added", "citekey", "cas"])
+    x.add_argument("--sort", default="score",
+                   choices=["score", "if", "jci", "year", "added", "citekey", "cas"])
     x.add_argument("--limit", type=int, default=20)
     x.set_defaults(fn=c_search)
 
@@ -393,6 +409,12 @@ def build_parser() -> argparse.ArgumentParser:
     x.add_argument("citekey")
     x.add_argument("--no-body", action="store_true", help="不返回笔记正文")
     x.set_defaults(fn=c_get)
+
+    x = sub.add_parser("fulltext", help="取可读全文（优先 JATS/TEI，退回 PDF），供翻译与总结通读")
+    x.add_argument("citekey")
+    x.add_argument("--refresh", action="store_true", help="忽略缓存重新获取并解析")
+    x.add_argument("--out", help="写到指定文件，默认 work/fulltext/<citekey>.md")
+    x.set_defaults(fn=c_fulltext)
 
     x = sub.add_parser("metrics", help="不入库直接查期刊 IF 与多体系分区")
     x.add_argument("--journal")

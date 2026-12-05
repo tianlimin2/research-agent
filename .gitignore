@@ -13,3 +13,9 @@ work/
 /docs/literature/papers/
 /docs/papers/
 /papers/
+
+# Obsidian：界面状态与社区插件是本机的，配置与片段进 Git
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+.obsidian/plugins/
+.obsidian/cache
